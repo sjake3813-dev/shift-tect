@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Shift HUD</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    body { background: transparent; display: grid; place-items: center; height: 100vh; overflow: hidden; }
+    .pill { display: flex; align-items: center; gap: 10px; max-width: 400px; padding: 9px 16px 9px 10px; border-radius: 999px; background: var(--panel-bg); box-shadow: var(--panel-shadow); backdrop-filter: blur(24px) saturate(1.6); font-weight: 550; font-size: 13px; animation: in .16s ease-out; }
+    @keyframes in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; flex: none; background: var(--ok); }
+    .warn .icon { background: var(--warn); }
+    .error .icon { background: var(--danger); }
+    .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <div class="pill" id="pill"><span class="icon">✓</span><span class="msg"></span></div>
+  <script src="hud.js"></script>
+</body>
+</html>

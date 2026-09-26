@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Shift palette</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    body { background: transparent; padding: 14px; height: 100vh; }
+    .panel { height: 100%; display: flex; flex-direction: column; border-radius: 14px; background: var(--panel-bg); box-shadow: var(--panel-shadow); backdrop-filter: blur(30px) saturate(1.6); overflow: hidden; }
+    .top { padding: 12px 14px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .src { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .src .from { color: var(--text-3); font-size: 11.5px; white-space: nowrap; }
+    .src .snip { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+    .src img { height: 22px; border-radius: 4px; }
+    .search { width: 100%; border: 0; outline: none; background: none; font-size: 16px; padding: 2px 0; }
+    .search::placeholder { color: var(--text-3); }
+    .body { flex: 1; display: grid; grid-template-columns: 200px 1fr; min-height: 0; }
+    .list { overflow: auto; padding: 6px; border-right: 1px solid var(--border); }
+    .item { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 7px; }
+    .item .n { width: 16px; color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .item.sel { background: var(--accent); color: var(--accent-text); }
+    .item.sel .n { color: inherit; opacity: .8; }
+    .preview { overflow: auto; padding: 10px 12px; background: var(--code-bg); }
+    .preview pre { font-size: 11.5px; }
+    .preview .err { color: var(--danger); font-family: var(--mono); font-size: 11.5px; }
+    .foot { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-3); }
+    .foot > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .foot .warn { color: var(--warn); margin-left: auto; }
+    .none { padding: 16px; color: var(--text-3); }
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <div class="top">
+      <div class="src" id="src"></div>
+      <input class="search" id="search" placeholder="Transform to…" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="body">
+      <div class="list" id="list"></div>
+      <div class="preview" id="preview"></div>
+    </div>
+    <div class="foot" id="foot"></div>
+  </div>
+  <script src="palette.js"></script>
+</body>
+</html>

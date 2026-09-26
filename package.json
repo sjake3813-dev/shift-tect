@@ -1,0 +1,22 @@
+{
+  "name": "shift",
+  "productName": "Shift",
+  "version": "0.1.0",
+  "description": "Context-based clipboard & asset vault for frontend developers: auto-detects what you copy, transforms it in place with hotkeys, and keeps snippets in radial project vaults.",
+  "main": "src/main/main.js",
+  "author": "Jake Smith",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "demo": "SHIFT_DEMO=1 electron .",
+    "screenshots": "SHIFT_DEMO=1 SHIFT_CAPTURE=docs/screenshots electron .",
+    "test": "node --test \"tests/unit/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "electron": "43.7.5"
+  }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Shift radial</title>
+  <link rel="stylesheet" href="../shared.css" />
+  <style>
+    body { background: transparent; display: grid; place-items: center; height: 100vh; overflow: hidden; }
+    svg { width: 420px; height: 420px; overflow: visible; filter: drop-shadow(0 14px 30px rgba(0,0,0,.28)); animation: pop .14s ease-out; }
+    @keyframes pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .ring { fill: var(--panel-bg); stroke: var(--border-strong); stroke-width: 0.5; }
+    .wedge { fill: transparent; stroke: var(--border); stroke-width: 1; cursor: pointer; transition: fill .08s; }
+    .wedge.hot { fill: var(--accent); }
+    .wedge.empty { cursor: default; }
+    .num { font: 600 10.5px var(--font); fill: var(--text-3); text-anchor: middle; pointer-events: none; }
+    .name { font: 600 12px var(--font); fill: var(--text); text-anchor: middle; pointer-events: none; }
+    .name.dim { fill: var(--text-3); font-weight: 500; }
+    .hot-text { fill: var(--accent-text) !important; }
+    .hub { fill: var(--surface); stroke: var(--border-strong); stroke-width: 0.5; cursor: pointer; }
+    .center { position: absolute; width: 150px; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+    .center .vault { font-weight: 700; font-size: 13px; }
+    .center .meta { font-size: 10.5px; color: var(--text-3); margin-top: 2px; }
+    .center pre { margin-top: 6px; font-size: 10px; color: var(--text-2); max-height: 44px; overflow: hidden; text-align: left; white-space: pre; text-overflow: ellipsis; }
+  </style>
+</head>
+<body>
+  <svg id="ring" viewBox="-210 -210 420 420" aria-label="Vault snippets"></svg>
+  <div class="center" id="center"></div>
+  <script src="radial.js"></script>
+</body>
+</html>

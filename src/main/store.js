@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   tailwindPrefix: 'bg',
   componentName: 'Icon',
   restoreClipboard: true,
+  pasteDelayMs: 350,
   notifyAutoRules: true,
   paused: false,
   launchAtLogin: false,

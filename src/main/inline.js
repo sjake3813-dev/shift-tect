@@ -2,6 +2,13 @@
 
 const system = require('./system');
 
+// How long to wait for a slow app to read the pasteboard after ⌘V before the user's clipboard is restored.
+// Too short and a laggy target (Slack, Xcode…) pastes the old clipboard; configurable as settings.pasteDelayMs.
+const DEFAULT_PASTE_DELAY_MS = 350;
+// After ⌘C, poll often so a quick app returns fast, but give up after CAPTURE_MAX_MS (nothing selected).
+const CAPTURE_POLL_MS = 20;
+const CAPTURE_MAX_MS = 500;
+
 /**
  * In-line transformation: grab the current selection from the frontmost app
  * (⌘C), let the caller transform it, paste the result (⌘V), then put the
@@ -54,8 +61,8 @@ class InlineEngine {
     let clip = null;
     try {
       await this.commandKey('c');
-      for (let i = 0; i < 16 && !clip; i++) {
-        await this.sleep(40);
+      for (let i = 0; i < CAPTURE_MAX_MS / CAPTURE_POLL_MS && !clip; i++) {
+        await this.sleep(CAPTURE_POLL_MS);
         const text = this.clipboard.readText();
         if (text && text !== marker) clip = { kind: 'text', text };
         else if (!text) {
@@ -85,7 +92,7 @@ class InlineEngine {
     let pasted = true;
     try {
       await this.commandKey('v');
-      await this.sleep(250); // give the target app time to read the pasteboard
+      await this.sleep(this.getSettings().pasteDelayMs || DEFAULT_PASTE_DELAY_MS); // let the target app read the pasteboard
       if (this.getSettings().restoreClipboard) this.restore(session.snapshot);
     } catch {
       pasted = false; // leave the output on the clipboard so the user can paste manually
@@ -113,4 +120,4 @@ function imageInput(image) {
   return { dataUrl: image.toDataURL(), width, height };
 }
 
-module.exports = { InlineEngine, imageInput };
+module.exports = { InlineEngine, imageInput, DEFAULT_PASTE_DELAY_MS, CAPTURE_POLL_MS, CAPTURE_MAX_MS };

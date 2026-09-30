@@ -602,6 +602,8 @@ function viewSettings() {
       h('div', { class: 'group' }, h('h2', null, 'Clipboard'), h('div', { class: 'group-box' },
         setting('Watch the clipboard', 'Record and detect everything you copy', toggle(!s.paused, (on) => set({ paused: !on }))),
         setting('Restore clipboard after in-place paste', 'Your previous clipboard comes back after a hotkey transform', toggle(s.restoreClipboard, (v) => set({ restoreClipboard: v }))),
+        setting('Paste delay', 'How long to wait before restoring your clipboard. Raise it if a slow app (Slack, Xcode) pastes your old clipboard instead of the result',
+          select(s.pasteDelayMs, [[250, '250 ms'], [350, '350 ms (default)'], [500, '500 ms'], [750, '750 ms']], (v) => set({ pasteDelayMs: Number(v) }))),
         setting('Show a toast when a context rule fires', null, toggle(s.notifyAutoRules, (v) => set({ notifyAutoRules: v }))),
         setting('History size', 'Pinned clips are never removed', select(s.historyLimit, [[50, '50 clips'], [100, '100 clips'], [200, '200 clips'], [500, '500 clips']], (v) => set({ historyLimit: Number(v) }))),
         setting('Check interval', 'How often Shift Tect looks at the clipboard', select(s.pollMs, [[250, '250 ms'], [500, '500 ms'], [1000, '1 s']], (v) => set({ pollMs: Number(v) }))))),

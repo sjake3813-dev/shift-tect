@@ -7,7 +7,7 @@ const os = require('os');
 const path = require('path');
 const { FakeClipboard, fakeImage } = require('./fake-clipboard');
 const { ClipboardWatcher } = require('../../src/main/clipboard-watcher');
-const { InlineEngine } = require('../../src/main/inline');
+const { InlineEngine, DEFAULT_PASTE_DELAY_MS, CAPTURE_POLL_MS, CAPTURE_MAX_MS } = require('../../src/main/inline');
 const { Store } = require('../../src/main/store');
 
 // ---------- ClipboardWatcher ----------
@@ -58,21 +58,30 @@ test('watcher skips concealed (password manager) copies', () => {
 
 // ---------- InlineEngine ----------
 
-function engine(cb, { selection = null, accessibility = true, restore = true } = {}) {
+function engine(cb, { selection = null, accessibility = true, restore = true, settings = {}, copyLagPolls = 0 } = {}) {
   const keys = [];
+  const delays = [];
+  let pendingCopy = null;
   const watcher = { depth: 0, pause() { this.depth++; }, resume() { this.depth--; } };
   const inline = new InlineEngine({
     clipboard: cb,
     watcher,
-    getSettings: () => ({ restoreClipboard: restore }),
-    sleep: async () => {},
+    getSettings: () => ({ restoreClipboard: restore, ...settings }),
+    sleep: async (ms) => {
+      delays.push(ms);
+      // A slow target app finishes its ⌘C only after `copyLagPolls` polls.
+      if (pendingCopy && delays.length >= pendingCopy.at) { cb.writeText(pendingCopy.text); pendingCopy = null; }
+    },
     commandKey: async (k) => {
       if (!accessibility) throw new Error('not allowed to send keystrokes');
       keys.push(k);
-      if (k === 'c' && selection !== null) cb.writeText(selection); // the target app copies its selection
+      if (k === 'c' && selection !== null) { // the target app copies its selection
+        if (copyLagPolls) pendingCopy = { text: selection, at: delays.length + copyLagPolls };
+        else cb.writeText(selection);
+      }
     },
   });
-  return { inline, keys, watcher };
+  return { inline, keys, watcher, delays };
 }
 
 test('captures the selection, pastes output, restores the original clipboard', async () => {
@@ -123,6 +132,40 @@ test('cancel restores the clipboard after a selection capture', async () => {
   inline.cancel(session);
   assert.equal(cb.readText(), 'keep me');
   assert.equal(cb.readHTML(), '<b>keep me</b>');
+});
+
+test('waits the configured paste delay (default 350 ms) before restoring the clipboard', async () => {
+  const cb = new FakeClipboard();
+  cb.writeText('user clipboard');
+
+  const def = engine(cb, { selection: 'x' });
+  await def.inline.commit(await def.inline.beginCapture(), 'out');
+  assert.equal(def.delays.at(-1), DEFAULT_PASTE_DELAY_MS);
+  assert.equal(DEFAULT_PASTE_DELAY_MS, 350);
+
+  const slow = engine(cb, { selection: 'x', settings: { pasteDelayMs: 750 } });
+  await slow.inline.commit(await slow.inline.beginCapture(), 'out');
+  assert.equal(slow.delays.at(-1), 750);
+});
+
+test('a slow app that answers ⌘C late is still captured', async () => {
+  const cb = new FakeClipboard();
+  cb.writeText('user clipboard');
+  const { inline, delays } = engine(cb, { selection: 'late selection', copyLagPolls: 12 }); // ~240 ms
+  const session = await inline.beginCapture();
+  assert.equal(session.source, 'selection');
+  assert.equal(session.clip.text, 'late selection');
+  assert.equal(delays.length, 12, 'stops polling as soon as the selection shows up');
+});
+
+test('with nothing selected, capture gives up after 500 ms of 20 ms polls', async () => {
+  const cb = new FakeClipboard();
+  cb.writeText('user clipboard');
+  const { inline, delays } = engine(cb, { selection: null });
+  await inline.beginCapture();
+  assert.equal(delays.length, CAPTURE_MAX_MS / CAPTURE_POLL_MS);
+  assert.ok(delays.every((d) => d === CAPTURE_POLL_MS));
+  assert.equal(delays.reduce((a, b) => a + b, 0), 500);
 });
 
 // ---------- Store ----------

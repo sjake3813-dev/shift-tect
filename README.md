@@ -31,7 +31,7 @@ Shift is a macOS menu-bar app for frontend developers, UI designers and technica
 npm install
 npm start          # menu-bar app (look for ⇧ in the menu bar)
 npm run demo       # seeded sample clips/vaults in a throwaway profile
-npm test           # 79 unit tests: transform engine, watcher, in-line engine, store, licensing
+npm test           # 82 unit tests: transform engine, watcher, in-line engine, store, licensing
 ```
 
 To paste in place, grant **Accessibility** when prompted (System Settings → Privacy & Security → Accessibility). In development the grant goes to the app that launched Electron (e.g. Terminal or VS Code). Without it, Shift still works but puts results on the clipboard for you to paste.

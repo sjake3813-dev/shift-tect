@@ -32,11 +32,23 @@ tags:
 ## Phase 2 — Hardening
 
 - [ ] P2.0 Clipboard adapter so Electron ≥ 44 (async clipboard) can replace the 43.x pin (ADR-001)
-- [ ] P2.1 electron-builder `.dmg`, signing + notarization
-- [ ] P2.2 Launch at login
-- [ ] P2.3 First-run onboarding for Accessibility
+- [x] P2.1a electron-builder `.dmg` (unsigned build verified 2026-09-30: `npm run dist:unsigned`, app icon, hardened-runtime entitlements)
+- [ ] P2.1b Signed + notarized build (needs the Developer ID holder; steps in `docs/guides/RELEASING.md`)
+- [x] P2.2 Launch at login (setting + onboarding checkbox; takes effect in signed builds only)
+- [x] P2.3 First-run onboarding: welcome, Accessibility grant with live status, try-it sample
 - [ ] P2.4 Vault export/import (JSON)
 - [ ] P2.5 Per-app hotkey overrides
+
+## Phase 2.5 — Trial release
+
+- [x] T1 14-day trial + offline Ed25519 license keys (`src/main/license.js`, 11 tests), clock-rollback guard
+- [x] T2 Locked state after trial: hotkeys, context rules and in-app transforms gated; history still records
+- [x] T3 License screen, sidebar/tray trial status, expired banner, key entry
+- [x] T4 Key tooling: `scripts/license.js init|issue|verify` (private key in `~/.shift-license/`)
+- [x] T5 Proprietary license (`LICENSE`, package.json `UNLICENSED`)
+- [ ] T6 Fill in `src/main/product.js` (purchase URL, support email, price) before sending to testers
+- [ ] T7 Walk `docs/guides/QA-CHECKLIST.md` on the built app (includes P1.13)
+- [ ] T8 Auto-update (electron-updater + a release host) — after the first pilot round
 
 ## Phase 3 — Reach
 

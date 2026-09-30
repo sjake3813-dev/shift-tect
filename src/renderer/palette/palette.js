@@ -76,7 +76,7 @@ function renderFoot() {
   const parts = [hint('↑↓', 'select'), hint('⏎', data.accessibility ? 'paste' : 'copy'), hint('⌘S', 'save to vault'), hint('esc', 'cancel')];
   if (!data.accessibility) {
     const warn = el('span', 'warn', 'Copy only');
-    warn.title = 'Grant Accessibility so Shift can paste in place';
+    warn.title = 'Grant Accessibility so Shift Tect can paste in place';
     parts.push(warn);
   }
   $('foot').replaceChildren(...parts);

@@ -1,22 +1,65 @@
 {
   "name": "shift",
-  "productName": "Shift",
+  "productName": "Shift Tect",
   "version": "0.1.0",
   "description": "Context-based clipboard & asset vault for frontend developers: auto-detects what you copy, transforms it in place with hotkeys, and keeps snippets in radial project vaults.",
   "main": "src/main/main.js",
   "author": "Jake Smith",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "private": true,
   "scripts": {
     "start": "electron .",
     "demo": "SHIFT_DEMO=1 electron .",
     "screenshots": "SHIFT_DEMO=1 SHIFT_CAPTURE=docs/screenshots electron .",
-    "test": "node --test \"tests/unit/*.test.js\""
+    "icon": "electron scripts/make-icon.js",
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "dist:unsigned": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg --publish never -c.mac.identity=null",
+    "dist:unsigned:all": "CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --mac dmg --arm64 --x64 --publish never -c.mac.identity=null",
+    "dist": "electron-builder --mac dmg --arm64 --x64 --publish never"
   },
   "engines": {
     "node": ">=20"
   },
+  "build": {
+    "appId": "com.coditect.shifttect",
+    "productName": "Shift Tect",
+    "copyright": "Copyright © 2026 Jake Smith",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "LICENSE"
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSAppleEventsUsageDescription": "Shift Tect uses System Events to copy your selection and paste converted results back in place."
+      }
+    },
+    "dmg": {
+      "title": "Shift Tect ${version}",
+      "artifactName": "Shift-Tect-${version}-${arch}.${ext}"
+    }
+  },
   "devDependencies": {
-    "electron": "43.7.5"
+    "electron": "43.7.5",
+    "electron-builder": "^26.15.3"
   }
 }

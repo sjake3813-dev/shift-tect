@@ -13,6 +13,8 @@ const { Store } = require('./store');
 const { ClipboardWatcher } = require('./clipboard-watcher');
 const { InlineEngine, imageInput } = require('./inline');
 const { frontmostApp, activateApp, sleep } = require('./system');
+const { LicenseManager } = require('./license');
+const product = require('./product');
 const windows = require('./windows');
 
 const DEMO = process.env.SHIFT_DEMO === '1';
@@ -21,7 +23,7 @@ const CAPTURE_DIR = process.env.SHIFT_CAPTURE;
 if (DEMO) app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'shift-demo-')));
 if (!app.requestSingleInstanceLock()) app.quit();
 
-let store, watcher, inline, tray;
+let store, watcher, inline, tray, license;
 let appWin, palette, radial, hud;
 let hotkeyErrors = {};
 let busy = false;
@@ -33,6 +35,38 @@ let hudTimer = null;
 const settings = () => store.data.settings;
 const isMac = process.platform === 'darwin';
 const hasAccessibility = () => (isMac ? systemPreferences.isTrustedAccessibilityClient(false) : true);
+
+// ---------------------------------------------------------------- license
+
+/** Demo and screenshot runs are always fully unlocked. */
+const licenseStatus = () => (DEMO ? { state: 'licensed', daysLeft: 0, trialEndsAt: 0, email: 'demo' } : license.status());
+
+/** Gate for paid features. Returns true when the action may run; otherwise nudges the user to the License screen. */
+function ensureLicensed() {
+  if (licenseStatus().state !== 'expired') return true;
+  showHud('Trial ended. Enter a license key to keep using Shift Tect', 'warn');
+  navigateApp('license');
+  return false;
+}
+
+function navigateApp(view) {
+  showAppWindow();
+  const wc = appWin.webContents;
+  if (wc.isLoading()) wc.once('did-finish-load', () => wc.send('nav', view));
+  else wc.send('nav', view);
+}
+
+/** Register Shift Tect as a login item (installed app only; in dev it would register the Electron binary). */
+function applyLoginItem() {
+  if (!isMac || !app.isPackaged || DEMO) return;
+  const wanted = !!settings().launchAtLogin;
+  try {
+    // Skip no-op writes: an unsigned build can't register login items and would log an error on every launch.
+    if (app.getLoginItemSettings().openAtLogin !== wanted) app.setLoginItemSettings({ openAtLogin: wanted, openAsHidden: true });
+  } catch (err) {
+    console.error('[shift] login item', err.message);
+  }
+}
 
 // ---------------------------------------------------------------- state
 
@@ -49,6 +83,10 @@ function publicState() {
     accessibility: hasAccessibility(),
     hotkeyErrors,
     demo: DEMO,
+    license: licenseStatus(),
+    product,
+    packaged: app.isPackaged,
+    version: app.getVersion(),
   };
 }
 
@@ -81,7 +119,7 @@ function isExcluded(appName) {
 
 async function onClipboardChange(clip) {
   if (settings().paused) return;
-  const source = BrowserWindow.getFocusedWindow() ? { name: 'Shift', bundleId: null } : await frontmostApp();
+  const source = BrowserWindow.getFocusedWindow() ? { name: 'Shift Tect', bundleId: null } : await frontmostApp();
   if (isExcluded(source.name)) return;
 
   let entry, input;
@@ -99,7 +137,7 @@ async function onClipboardChange(clip) {
     input = imageInput(clip.image);
   }
 
-  const rule = store.matchRule(entry.type, source.name);
+  const rule = licenseStatus().state === 'expired' ? null : store.matchRule(entry.type, source.name);
   if (rule) applyRule(entry, rule, input, source.name);
   broadcast();
 }
@@ -157,7 +195,7 @@ async function returnFocus(target, panel) {
 // ---------------------------------------------------------------- in-line actions
 
 async function smartTransform() {
-  if (busy) return;
+  if (busy || !ensureLicensed()) return;
   busy = true;
   try {
     const target = await currentTarget();
@@ -183,7 +221,7 @@ async function smartTransform() {
       return;
     }
     const { pasted } = await inline.commit(session, output);
-    recordOutput(output, t.id, target.self ? 'Shift' : target.name);
+    recordOutput(output, t.id, target.self ? 'Shift Tect' : target.name);
     showHud(
       pasted ? `${core.TYPE_LABELS[type]} → ${t.label}` : `${t.label} copied. Grant Accessibility to paste in place`,
       pasted ? 'ok' : 'warn',
@@ -208,7 +246,7 @@ function paletteData() {
 }
 
 async function openPalette() {
-  if (busy || palette.isVisible()) return;
+  if (busy || palette.isVisible() || !ensureLicensed()) return;
   busy = true;
   let session;
   try {
@@ -247,7 +285,7 @@ async function closePalette({ commitOutput = null, label = null } = {}) {
     return;
   }
   const { pasted } = await inline.commit(ps.session, commitOutput);
-  recordOutput(commitOutput, label.id, ps.target.self ? 'Shift' : ps.target.name);
+  recordOutput(commitOutput, label.id, ps.target.self ? 'Shift Tect' : ps.target.name);
   showHud(pasted ? `${core.TYPE_LABELS[ps.type]} → ${label.label}` : `${label.label} copied. Grant Accessibility to paste in place`, pasted ? 'ok' : 'warn');
 }
 
@@ -273,6 +311,7 @@ async function openRadial() {
     radial.webContents.send('radial:open', radialData());
     return;
   }
+  if (!ensureLicensed()) return;
   radialTarget = await currentTarget();
   windows.positionAtCursor(radial, { center: true });
   radial.webContents.send('radial:open', radialData());
@@ -319,9 +358,9 @@ function buildTrayMenu() {
   if (!tray) return;
   const s = settings();
   const menu = Menu.buildFromTemplate([
-    { label: s.paused ? 'Shift: paused' : `Shift: watching · ${store.data.history.length} clips`, enabled: false },
+    { label: s.paused ? 'Shift Tect: paused' : `Shift Tect: watching ·${store.data.history.length} clips`, enabled: false },
     { type: 'separator' },
-    { label: 'Open Shift', accelerator: displayAccel(s.hotkeys.history), registerAccelerator: false, click: showAppWindow },
+    { label: 'Open Shift Tect', accelerator: displayAccel(s.hotkeys.history), registerAccelerator: false, click: showAppWindow },
     { label: 'Transform selection', accelerator: displayAccel(s.hotkeys.smart), registerAccelerator: false, click: smartTransform },
     { label: 'Transform palette…', accelerator: displayAccel(s.hotkeys.palette), registerAccelerator: false, click: openPalette },
     { label: 'Vault radial…', accelerator: displayAccel(s.hotkeys.radial), registerAccelerator: false, click: openRadial },
@@ -340,9 +379,19 @@ function buildTrayMenu() {
       ? { label: 'Accessibility: granted', enabled: false }
       : { label: 'Grant Accessibility (for in-place paste)…', click: requestAccessibility },
     { type: 'separator' },
-    { label: 'Quit Shift', accelerator: 'Command+Q', click: () => app.quit() },
+    licenseMenuItem(),
+    { label: 'Quit Shift Tect', accelerator: 'Command+Q', click: () => app.quit() },
   ]);
   tray.setContextMenu(menu);
+}
+
+function licenseMenuItem() {
+  const l = licenseStatus();
+  if (l.state === 'licensed') return { label: 'Licensed', enabled: false };
+  const label = l.state === 'trial'
+    ? `Trial: ${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'} left. Enter license…`
+    : 'Trial ended. Enter license…';
+  return { label, click: () => navigateApp('license') };
 }
 
 function requestAccessibility() {
@@ -374,6 +423,7 @@ function registerIpc() {
   ipcMain.handle('state:get', () => publicState());
 
   ipcMain.handle('history:transform', (_e, itemId, transformId) => {
+    if (licenseStatus().state === 'expired') return { error: 'Your trial has ended. Enter a license key to keep transforming.' };
     const item = store.getHistory(itemId);
     if (!item) return { error: 'Clip not found' };
     return safeRun(transformId, inputFor(item));
@@ -410,7 +460,18 @@ function registerIpc() {
     const s = store.updateSettings(patch);
     if (patch.hotkeys) registerHotkeys();
     if (patch.pollMs) watcher.setInterval(Math.max(150, Number(s.pollMs) || 500));
+    if ('launchAtLogin' in patch) applyLoginItem();
     return s;
+  });
+
+  ipcMain.handle('license:activate', (_e, key) => {
+    const result = license.activate(key);
+    broadcast();
+    return result;
+  });
+  handle('license:deactivate', () => license.deactivate());
+  ipcMain.handle('license:buy', () => {
+    if (/^https:\/\//.test(product.purchaseUrl || '')) shell.openExternal(product.purchaseUrl);
   });
   handle('system:requestAccessibility', () => requestAccessibility());
 
@@ -508,13 +569,40 @@ async function captureScreenshots(dir) {
   app.quit();
 }
 
+/** Dev aid (SHIFT_SHOTS=dir): screenshot onboarding, License and Settings for a real (non-demo) profile. */
+async function captureUiShots(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  showAppWindow();
+  await new Promise((r) => (appWin.webContents.isLoading() ? appWin.webContents.once('did-finish-load', r) : r()));
+  const save = async (name) => {
+    await sleep(600);
+    fs.writeFileSync(path.join(dir, `${name}.png`), (await appWin.webContents.capturePage()).toPNG());
+  };
+  if (!settings().onboarded) {
+    for (const n of [0, 1, 2]) {
+      appWin.webContents.send('demo:view', `onboard-${n}`);
+      await save(`onboarding-${n + 1}`);
+    }
+    store.updateSettings({ onboarded: true });
+    broadcast();
+  }
+  for (const view of ['license', 'settings']) {
+    appWin.webContents.send('demo:view', view);
+    await save(`ui-${view}`);
+  }
+  quitting = true;
+  app.quit();
+}
+
 // ---------------------------------------------------------------- lifecycle
 
 app.whenReady().then(async () => {
   if (isMac && !CAPTURE_DIR) app.dock.hide();
 
   store = new Store(app.getPath('userData'));
+  license = new LicenseManager(app.getPath('userData'), { publicKey: require('./license-public-key') });
   if (DEMO && store.data.history.length === 0) require('./demo').seed(store);
+  if (DEMO || CAPTURE_DIR) store.data.settings.onboarded = true;
 
   watcher = new ClipboardWatcher(clipboard, { intervalMs: settings().pollMs });
   watcher.on('change', (clip) => onClipboardChange(clip).catch((err) => console.error('[shift] clipboard', err)));
@@ -537,12 +625,17 @@ app.whenReady().then(async () => {
   }
 
   tray = new Tray(windows.createTrayIcon());
-  tray.setToolTip('Shift: clipboard & asset vault');
+  tray.setToolTip('Shift Tect: clipboard & asset vault');
   registerHotkeys();
   buildTrayMenu();
   watcher.start();
+  applyLoginItem();
 
-  if (DEMO || store.data.history.length === 0) showAppWindow();
+  // First run (onboarding) and demo open the window; a login-item launch stays in the menu bar.
+  if (DEMO || !settings().onboarded) showAppWindow();
+  if (process.env.SHIFT_SHOTS) captureUiShots(path.resolve(process.env.SHIFT_SHOTS));
+  // Refresh trial countdown / expiry (tray label, banner) even if the app runs for days.
+  setInterval(broadcast, 60 * 60 * 1000);
 });
 
 app.on('second-instance', () => showAppWindow());

@@ -134,3 +134,30 @@ textarea.input { height: auto; padding: 8px 10px; resize: vertical; font-family:
 .hotkey { text-align: center; font-weight: 600; caret-color: transparent; cursor: pointer; }
 .hotkey.recording { border-color: var(--accent); color: var(--accent); }
 .field-error { color: var(--danger); font-size: 11.5px; }
+
+/* ---------- license ---------- */
+.license-status { display: flex; align-items: center; gap: 12px; padding: 16px 18px; flex-wrap: wrap; }
+.license-status strong { font-size: 15px; }
+.license-status .meta, .meta { color: var(--text-3); font-size: 12px; }
+.license-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; }
+.license-entry .input { flex: 1; min-width: 260px; }
+.license-entry .field-error { flex-basis: 100%; }
+.lockbar { width: 100%; border: 0; border-radius: 0; text-align: left; cursor: pointer; flex: none; }
+
+/* ---------- onboarding ---------- */
+.onboard { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: grid; place-items: center; padding: 24px; overflow: auto; }
+.onboard::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 44px; -webkit-app-region: drag; }
+.ob-card { width: min(520px, 100%); display: flex; flex-direction: column; gap: 14px; }
+.ob-card h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; }
+.ob-card p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.ob-card ul, .ob-card ol { margin: 0; padding-left: 20px; color: var(--text-2); font-size: 13.5px; display: flex; flex-direction: column; gap: 4px; }
+.ob-card .fine { font-size: 12px; color: var(--text-3); }
+.ob-logo { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--accent); color: var(--accent-text); font-size: 24px; }
+.ob-sample { padding: 10px 12px; border-radius: 8px; background: var(--code-bg); border: 1px solid var(--border); }
+.ob-keys { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; padding: 12px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); color: var(--text-2); }
+.ob-check { display: flex; gap: 8px; align-items: center; color: var(--text-2); }
+.ob-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.ob-actions .btn { height: 32px; padding: 0 16px; }
+.dots { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+.dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
+.dots span.on { background: var(--accent); }

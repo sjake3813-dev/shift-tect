@@ -20,6 +20,8 @@ const DEFAULT_SETTINGS = {
   restoreClipboard: true,
   notifyAutoRules: true,
   paused: false,
+  launchAtLogin: false,
+  onboarded: false,
   excludedApps: ['1Password', '1Password 7', 'Bitwarden', 'LastPass', 'Dashlane', 'Keychain Access', 'Passwords'],
 };
 

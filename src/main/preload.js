@@ -33,6 +33,10 @@ contextBridge.exposeInMainWorld('shift', {
   deleteRule: invoke('rule:delete'),
   updateSettings: invoke('settings:update'),
   requestAccessibility: invoke('system:requestAccessibility'),
+  onNav: on('nav'),
+  activateLicense: invoke('license:activate'),
+  deactivateLicense: invoke('license:deactivate'),
+  buyLicense: invoke('license:buy'),
 
   // palette panel
   onPaletteOpen: on('palette:open'),

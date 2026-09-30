@@ -11,6 +11,10 @@ const ui = {
   vaultId: null,
   editing: null, // snippet id | 'new' | null
   recording: null, // hotkey name being recorded
+  onboardStep: 0,
+  onboardLogin: true, // "launch at login" choice made during onboarding
+  licenseKey: '',
+  licenseError: '',
   cache: new Map(), // `${itemId}|${transformId}` → { output } | { error }
 };
 let state = null;
@@ -85,8 +89,13 @@ function render() {
 
   renderNav();
   renderStatus();
-  const views = { history: viewHistory, vaults: viewVaults, rules: viewRules, settings: viewSettings };
-  document.getElementById('main').replaceChildren(...views[ui.view]());
+  renderOnboarding();
+  const views = { history: viewHistory, vaults: viewVaults, rules: viewRules, settings: viewSettings, license: viewLicense };
+  const expired = state.license.state === 'expired' && ui.view !== 'license';
+  document.getElementById('main').replaceChildren(
+    ...(expired ? [h('button', { class: 'banner warn lockbar', onClick: () => go('license') }, 'Your trial has ended. Transforms, the palette, the vault radial and context rules are locked. Enter a license key →')] : []),
+    ...views[ui.view](),
+  );
 
   if (listScroll !== undefined && document.querySelector('.list')) document.querySelector('.list').scrollTop = listScroll;
   if (fk) {
@@ -111,6 +120,7 @@ function renderNav() {
     ['vaults', '◎', 'Vaults', state.vaults.length],
     ['rules', '⚡︎', 'Context rules', state.rules.filter((r) => r.enabled).length],
     ['settings', '⚙︎', 'Settings', null],
+    ['license', '✦', 'License', null],
   ];
   document.getElementById('nav').replaceChildren(
     ...items.map(([id, icon, label, count]) =>
@@ -120,9 +130,17 @@ function renderNav() {
   );
 }
 
+function trialLabel() {
+  const l = state.license;
+  if (l.state === 'licensed') return null;
+  return l.state === 'trial' ? `Trial: ${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'} left` : 'Trial ended';
+}
+
 function renderStatus() {
   const s = state.settings;
+  const trial = trialLabel();
   document.getElementById('status').replaceChildren(
+    trial ? h('div', null, h('span', { class: `dot${state.license.state === 'expired' ? ' warn' : ''}` }), h('a', { href: '#', onClick: (e) => { e.preventDefault(); go('license'); } }, trial)) : null,
     h('div', null, h('span', { class: `dot${s.paused ? ' off' : ''}` }), s.paused ? 'Paused' : 'Watching clipboard'),
     state.accessibility
       ? h('div', null, h('span', { class: 'dot' }), 'In-place paste on')
@@ -357,7 +375,7 @@ function viewRules() {
     head('Context rules', 'Transform automatically at copy time',
       h('button', { class: 'btn sm primary', onClick: () => api.addRule({ type: 'json', app: '*', transformId: 'json.toTypeScript', enabled: true }) }, '+ Rule')),
     h('div', { class: 'view-body' },
-      h('p', { class: 'lede' }, 'When a copy matches a rule, Shift converts it the moment you copy and your next ⌘V pastes the converted version. The original stays in History. Use ', h('code', null, '*'), ' for any app.'),
+      h('p', { class: 'lede' }, 'When a copy matches a rule, Shift Tect converts it the moment you copy and your next ⌘V pastes the converted version. The original stays in History. Use ', h('code', null, '*'), ' for any app.'),
       h('datalist', { id: 'apps' }, apps.map((a) => h('option', { value: a }))),
       h('div', { class: 'rules' },
         state.rules.length
@@ -387,13 +405,155 @@ function ruleRow(r, types) {
     h('button', { class: 'btn ghost sm danger', onClick: () => api.deleteRule(r.id) }, 'Remove'));
 }
 
+// ---------------------------------------------------------------- license
+
+const fmtDate = (ms) => new Date(ms).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+
+function viewLicense() {
+  const l = state.license;
+  const p = state.product;
+
+  const status = {
+    trial: [h('span', { class: 'badge', style: { '--type': 'var(--accent)' } }, 'Trial'),
+      h('strong', null, `${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'} left`),
+      h('span', { class: 'meta' }, `Full access until ${fmtDate(l.trialEndsAt)}`)],
+    expired: [h('span', { class: 'badge', style: { '--type': 'var(--warn)' } }, 'Trial ended'),
+      h('strong', null, 'Shift Tect is locked'),
+      h('span', { class: 'meta' }, `Your trial ended ${fmtDate(l.trialEndsAt)}`)],
+    licensed: [h('span', { class: 'badge', style: { '--type': 'var(--ok)' } }, 'Licensed'),
+      h('strong', null, l.email === 'demo' ? 'Demo mode' : `Licensed to ${l.email}`),
+      h('span', { class: 'meta' }, 'Thank you for supporting Shift Tect.')],
+  }[l.state];
+
+  const keyInput = h('input', {
+    class: 'input mono', placeholder: 'SHIFT-…', value: ui.licenseKey, 'data-fk': 'license-key', spellcheck: false,
+    onInput: (e) => { ui.licenseKey = e.target.value; },
+    onKeydown: (e) => { if (e.key === 'Enter') activate(); },
+  });
+  async function activate() {
+    const res = await api.activateLicense(ui.licenseKey);
+    ui.licenseError = res.ok ? '' : res.error;
+    if (res.ok) ui.licenseKey = '';
+    render();
+  }
+
+  return [
+    head('License', null),
+    h('div', { class: 'view-body' }, h('div', { class: 'settings' },
+      h('div', { class: 'group' }, h('div', { class: 'group-box license-status' }, status)),
+
+      l.state === 'licensed'
+        ? h('div', { class: 'group' }, h('div', { class: 'group-box' },
+          setting('Use Shift Tect on another Mac?', 'Remove the license here, then enter it on the other Mac.',
+            h('button', { class: 'btn sm', onClick: () => api.deactivateLicense() }, 'Remove license from this Mac'))))
+        : [
+          l.state === 'expired'
+            ? h('p', { class: 'lede' }, 'Shift Tect still records your clipboard history, and your vaults and rules are safe. Transforms, the palette, the vault radial and context rules unlock again as soon as you enter a license key.')
+            : h('p', { class: 'lede' }, 'You have full access during the trial, no card needed. Buy a license to keep Shift Tect going afterwards.'),
+          h('div', { class: 'group' }, h('h2', null, 'Have a license key?'), h('div', { class: 'group-box license-entry' },
+            keyInput,
+            h('button', { class: 'btn primary', disabled: !ui.licenseKey.trim(), onClick: activate }, 'Activate'),
+            ui.licenseError ? h('div', { class: 'field-error' }, ui.licenseError) : null)),
+          h('div', { class: 'group' }, h('div', { class: 'row' },
+            p.purchaseUrl ? h('button', { class: 'btn primary', onClick: () => api.buyLicense() }, p.priceLabel ? `Buy Shift Tect · ${p.priceLabel}` : 'Buy Shift Tect') : null,
+            p.supportEmail ? h('span', { class: 'meta' }, `Questions? ${p.supportEmail}`) : null,
+            !p.purchaseUrl && !p.supportEmail ? h('span', { class: 'meta' }, 'To buy a license, contact the person who gave you Shift Tect.') : null)),
+        ],
+
+      h('div', { class: 'meta', style: { color: 'var(--text-3)' } }, `Shift Tect ${state.version}`),
+    )),
+  ];
+}
+
+// ---------------------------------------------------------------- onboarding
+
+const SAMPLE_JSON = '{"id":42,"name":"Ada Lovelace","email":"ada@example.com","tags":["math","code"],"active":true}';
+
+function renderOnboarding() {
+  let root = document.getElementById('onboarding');
+  const show = !state.settings.onboarded && !state.demo;
+  if (!show) { if (root) root.remove(); return; }
+  if (!root) {
+    root = h('div', { id: 'onboarding', class: 'onboard' });
+    document.body.append(root);
+  }
+
+  const s = state.settings;
+  const step = ui.onboardStep;
+  const next = () => { ui.onboardStep++; render(); };
+  const dots = h('div', { class: 'dots' }, [0, 1, 2].map((i) => h('span', { class: i === step ? 'on' : '' })));
+  const trialDays = state.license.state === 'trial' ? state.license.daysLeft : 14;
+
+  const steps = [
+    () => [
+      h('div', { class: 'ob-logo' }, '⇧'),
+      h('h1', null, 'Welcome to Shift Tect'),
+      h('p', null, 'Copy something and Shift Tect already knows what it is. Press a hotkey to turn it into what you need, right where you are typing.'),
+      h('ul', null,
+        h('li', null, h('strong', null, 'SVG → JSX'), ' straight from Figma'),
+        h('li', null, h('strong', null, 'JSON → TypeScript'), ' or Zod, in place'),
+        h('li', null, h('strong', null, 'Hex → Tailwind'), ' class, JWT decoding, CSS → utilities and more'),
+        h('li', null, h('strong', null, 'Project vaults'), ' for the snippets you paste every day')),
+      h('p', { class: 'fine' }, `Your ${trialDays}-day free trial has started. No card needed.`),
+      h('div', { class: 'ob-actions' }, h('button', { class: 'btn primary', onClick: next }, 'Get started')),
+    ],
+    () => [
+      h('div', { class: 'ob-logo' }, '⌘'),
+      h('h1', null, 'Let Shift Tect paste for you'),
+      h('p', null, 'To copy your selection and paste the result back in place, macOS needs you to allow Shift Tect under Accessibility. Shift Tect never reads what you type.'),
+      state.accessibility
+        ? h('div', { class: 'banner' }, '✓ Accessibility is on. In-place paste is ready.')
+        : [
+          h('ol', null,
+            h('li', null, 'Click “Open System Settings” below.'),
+            h('li', null, 'Switch on Shift Tect in the Accessibility list.'),
+            h('li', null, 'Come back here. This screen updates by itself.')),
+          h('div', { class: 'row' }, h('button', { class: 'btn primary', onClick: () => api.requestAccessibility() }, 'Open System Settings')),
+          h('p', { class: 'fine' }, 'You can skip this. Shift Tect will then leave results on your clipboard for you to paste with ⌘V.'),
+        ],
+      h('div', { class: 'ob-actions' },
+        h('button', { class: 'btn ghost', onClick: () => { ui.onboardStep--; render(); } }, 'Back'),
+        h('button', { class: `btn${state.accessibility ? ' primary' : ''}`, onClick: next }, state.accessibility ? 'Continue' : 'Skip for now')),
+    ],
+    () => [
+      h('div', { class: 'ob-logo' }, '✦'),
+      h('h1', null, 'Try it'),
+      h('p', null, 'Copy this sample, then press ', kbd(s.hotkeys.palette), ' to open the transform palette. Pick “TypeScript interfaces” to paste it back converted.'),
+      h('pre', { class: 'ob-sample' }, SAMPLE_JSON),
+      h('div', { class: 'row' }, h('button', { class: 'btn sm', onClick: (e) => { api.copyText(SAMPLE_JSON); flash(e.currentTarget, 'Copied. Now press the hotkey'); } }, 'Copy sample')),
+      h('div', { class: 'ob-keys' },
+        h('span', null, 'Smart transform'), h('span', { class: 'row' }, kbd(s.hotkeys.smart)),
+        h('span', null, 'Palette'), h('span', { class: 'row' }, kbd(s.hotkeys.palette)),
+        h('span', null, 'Vault radial'), h('span', { class: 'row' }, kbd(s.hotkeys.radial)),
+        h('span', null, 'Open Shift Tect'),h('span', { class: 'row' }, kbd(s.hotkeys.history))),
+      state.packaged
+        ? h('label', { class: 'ob-check' },
+          h('input', { type: 'checkbox', checked: ui.onboardLogin, onChange: (e) => { ui.onboardLogin = e.target.checked; } }),
+          'Start Shift Tect when I log in (it lives quietly in the menu bar)')
+        : null,
+      h('div', { class: 'ob-actions' },
+        h('button', { class: 'btn ghost', onClick: () => { ui.onboardStep--; render(); } }, 'Back'),
+        h('button', { class: 'btn primary', onClick: () => api.updateSettings({ onboarded: true, launchAtLogin: state.packaged && ui.onboardLogin }) }, 'Start using Shift Tect')),
+    ],
+  ];
+
+  root.replaceChildren(h('div', { class: 'ob-card' }, ...steps[step]().flat(Infinity), dots));
+}
+
+// The Accessibility grant happens in System Settings, so re-check while the onboarding screen is up.
+setInterval(() => {
+  if (state && !state.settings.onboarded && !state.demo && ui.onboardStep === 1) {
+    api.getState().then((s) => { const changed = s.accessibility !== state.accessibility; state = s; if (changed) render(); });
+  }
+}, 1500);
+
 // ---------------------------------------------------------------- settings
 
 const HOTKEYS = [
   ['smart', 'Smart transform', 'Converts the selection with its default transform (★) and pastes it back'],
   ['palette', 'Transform palette', 'Choose any transform for the selection, with a live preview'],
   ['radial', 'Vault radial', 'Opens the active vault at your cursor'],
-  ['history', 'Open Shift', 'Shows this window'],
+  ['history', 'Open Shift Tect', 'Shows this window'],
 ];
 
 function setting(label, hint, control, error) {
@@ -419,6 +579,10 @@ function viewSettings() {
   return [
     head('Settings', null),
     h('div', { class: 'view-body' }, h('div', { class: 'settings' },
+      h('div', { class: 'group' }, h('h2', null, 'General'), h('div', { class: 'group-box' },
+        setting('Start Shift Tect when I log in', state.packaged ? 'Runs quietly in the menu bar' : 'Available in the installed app (not when run from source)',
+          toggle(s.launchAtLogin && state.packaged, (v) => state.packaged && set({ launchAtLogin: v }))))),
+
       h('div', { class: 'group' }, h('h2', null, 'Hotkeys'), h('div', { class: 'group-box' },
         HOTKEYS.map(([key, label, hint]) => setting(label, hint,
           h('input', {
@@ -440,14 +604,14 @@ function viewSettings() {
         setting('Restore clipboard after in-place paste', 'Your previous clipboard comes back after a hotkey transform', toggle(s.restoreClipboard, (v) => set({ restoreClipboard: v }))),
         setting('Show a toast when a context rule fires', null, toggle(s.notifyAutoRules, (v) => set({ notifyAutoRules: v }))),
         setting('History size', 'Pinned clips are never removed', select(s.historyLimit, [[50, '50 clips'], [100, '100 clips'], [200, '200 clips'], [500, '500 clips']], (v) => set({ historyLimit: Number(v) }))),
-        setting('Check interval', 'How often Shift looks at the clipboard', select(s.pollMs, [[250, '250 ms'], [500, '500 ms'], [1000, '1 s']], (v) => set({ pollMs: Number(v) }))))),
+        setting('Check interval', 'How often Shift Tect looks at the clipboard', select(s.pollMs, [[250, '250 ms'], [500, '500 ms'], [1000, '1 s']], (v) => set({ pollMs: Number(v) }))))),
 
       h('div', { class: 'group' }, h('h2', null, 'Privacy'), h('div', { class: 'group-box' },
         setting('Ignored apps', 'Copies from these apps are never recorded (one per line). Password-manager copies marked as concealed are always skipped.', excluded))),
 
       h('div', { class: 'group' }, h('h2', null, 'Permissions'), h('div', { class: 'group-box' },
         setting('Accessibility', state.accessibility
-          ? 'Granted. Shift can copy your selection and paste results in place.'
+          ? 'Granted. Shift Tect can copy your selection and paste results in place.'
           : 'Needed to send ⌘C/⌘V to other apps. Without it, results are left on the clipboard for you to paste.',
         state.accessibility ? h('span', { class: 'badge', style: { '--type': 'var(--ok)' } }, 'Granted') : h('button', { class: 'btn sm primary', onClick: () => api.requestAccessibility() }, 'Grant…')))),
     )),
@@ -503,8 +667,12 @@ api.onState((s) => {
   render();
 });
 
+api.onNav((view) => go(view));
+
 api.onView((view) => {
-  if (view === 'history-json') {
+  if (view.startsWith('onboard-')) {
+    ui.onboardStep = Number(view.slice('onboard-'.length));
+  } else if (view === 'history-json') {
     ui.view = 'history';
     const json = state.history.find((i) => i.type === 'json');
     if (json) { ui.selectedId = json.id; ui.transformId = 'json.toTypeScript'; }

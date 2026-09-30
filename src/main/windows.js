@@ -21,7 +21,7 @@ function createAppWindow() {
     minWidth: 820,
     minHeight: 520,
     show: false,
-    title: 'Shift',
+    title: 'Shift Tect',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 18 },
     vibrancy: 'sidebar',

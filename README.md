@@ -9,7 +9,7 @@ updated: '2026-09-26'
 tags:
 - guide
 ---
-# Shift: context-based clipboard & asset vault
+# Shift Tect: context-based clipboard & asset vault
 
 > **Doc tier:** T2 (Pilot) · **Status:** Phase 1 MVP, working prototype on macOS · **Lead/Pilot state:** see [PROJECT-PLAN.md §6](PROJECT-PLAN.md#6-pilot-hypothesis-t2)
 
@@ -31,7 +31,7 @@ Shift is a macOS menu-bar app for frontend developers, UI designers and technica
 npm install
 npm start          # menu-bar app (look for ⇧ in the menu bar)
 npm run demo       # seeded sample clips/vaults in a throwaway profile
-npm test           # 68 unit tests: transform engine, watcher, in-line engine, store
+npm test           # 79 unit tests: transform engine, watcher, in-line engine, store, licensing
 ```
 
 To paste in place, grant **Accessibility** when prompted (System Settings → Privacy & Security → Accessibility). In development the grant goes to the app that launched Electron (e.g. Terminal or VS Code). Without it, Shift still works but puts results on the clipboard for you to paste.
@@ -66,7 +66,7 @@ If nothing is selected, the hotkeys act on what's already on the clipboard.
 
 ## Privacy
 
-- History stays local: `~/Library/Application Support/shift/shift-data.json`, plus PNGs for image clips.
+- History stays local: `~/Library/Application Support/Shift Tect/shift-data.json`, plus PNGs for image clips.
 - Copies that password managers mark as concealed or transient ([nspasteboard.org](http://nspasteboard.org)) are never read into history.
 - Apps listed under Settings → Privacy (1Password, Bitwarden, Keychain Access… by default) are ignored.
 
@@ -86,6 +86,10 @@ See [PROJECT-PLAN.md](PROJECT-PLAN.md) for the design and roadmap, and [docs/adr
 - macOS only for now. Keystrokes go through System Events and the frontmost app comes from `lsappinfo`.
 - Clipboard restore covers text, HTML, RTF and images. Other formats (file references, app-private types) are not restored after an in-place paste.
 - Electron is pinned to 43.x ([ADR-001](docs/adrs/ADR-001-pin-electron-43-sync-clipboard.md)).
-- Not yet packaged or signed. Run from source with `npm start`.
+- Installer builds exist (`npm run dist:unsigned`), but signing and notarization need an Apple Developer ID ([RELEASING.md](docs/guides/RELEASING.md)). No auto-update yet.
 
-MIT © Jake Smith
+## Trial and licensing
+
+14-day free trial from first launch, then a license key unlocks Shift ([LICENSING.md](docs/guides/LICENSING.md)). Build an installer with [RELEASING.md](docs/guides/RELEASING.md); verify it with [QA-CHECKLIST.md](docs/guides/QA-CHECKLIST.md).
+
+Proprietary. © Jake Smith, all rights reserved (see [LICENSE](LICENSE)).

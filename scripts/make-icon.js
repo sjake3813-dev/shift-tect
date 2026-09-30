@@ -23,12 +23,21 @@ const html = `<!doctype html><meta charset="utf-8"><style>
 app.dock && app.dock.hide();
 app.whenReady().then(async () => {
   const win = new BrowserWindow({ width: SIZE, height: SIZE, show: false, frame: false, transparent: true, webPreferences: { offscreen: false } });
-  await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-  await new Promise((r) => setTimeout(r, 300));
-  const img = (await win.webContents.capturePage()).resize({ width: SIZE, height: SIZE, quality: 'best' });
-  const out = path.join(__dirname, '..', 'build', 'icon.png');
-  fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, img.toPNG());
-  console.log(`Wrote ${out}`);
-  app.quit();
+  try {
+    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    // Wait for fonts and two animation frames so the page is actually painted before capturing.
+    await win.webContents.executeJavaScript(
+      'document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))',
+    );
+    const img = (await win.webContents.capturePage()).resize({ width: SIZE, height: SIZE, quality: 'best' });
+    const out = path.join(__dirname, '..', 'build', 'icon.png');
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, img.toPNG());
+    console.log(`Wrote ${out}`);
+  } catch (err) {
+    console.error(`Failed to generate icon: ${err.message}`);
+    process.exitCode = 1;
+  } finally {
+    app.quit();
+  }
 });

@@ -19,7 +19,9 @@ const TYPE_LABELS = {
   image: 'Image',
 };
 
-const SVG_RE = /^\s*(<\?xml[\s\S]*?\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>][\s\S]*<\/svg>\s*$/i;
+// The XML declaration and comment bodies use `(?:(?!end)[\s\S])*` instead of lazy `[\s\S]*?`: a body can then
+// only end at its own terminator, so a run of comments can't be split in exponentially many ways on failure.
+const SVG_RE = /^\s*(?:<\?xml(?:(?!\?>)[\s\S])*\?>\s*)?(?:<!--(?:(?!-->)[\s\S])*-->\s*)*(?:<!DOCTYPE[^>]*>\s*)?<svg[\s>][\s\S]*<\/svg>\s*$/i;
 const HTML_RE = /^\s*<([a-z][\w-]*)(\s[^>]*)?>[\s\S]*<\/\1>\s*$|^\s*<([a-z][\w-]*)(\s[^>]*)?\/>\s*$/i;
 const JWT_RE = /^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*$/;
 const URL_RE = /^https?:\/\/[^\s]+$/i;

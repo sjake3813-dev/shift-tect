@@ -49,3 +49,30 @@ test('plain words are not mistaken for base64', () => {
 test('invalid JSON-looking text is not JSON', () => {
   assert.notEqual(detect('{ not: json }').type, 'json');
 });
+
+// Detection runs on every copy in the main process, so it must stay linear on hostile input.
+// (The old SVG regex took exponential time on a run of HTML comments: 25 comments ≈ 75 ms, 2 MB never finished.)
+test('detection stays fast on adversarial input', () => {
+  const inputs = {
+    'run of comments, no svg': '<!-- a -->'.repeat(200_000),
+    'unterminated comment': `<!--${'x'.repeat(2_000_000)}`,
+    'run of xml declarations': '<?xml a ?>'.repeat(20_000),
+    'unterminated xml declaration': `<?xml ${'x'.repeat(2_000_000)}`,
+    'svg followed by huge trailing text': `<svg></svg>${' '.repeat(1_000_000)}x`,
+    'nested html openers': '<div>'.repeat(200_000),
+  };
+  for (const [name, text] of Object.entries(inputs)) {
+    const start = process.hrtime.bigint();
+    detect(text);
+    const ms = Number(process.hrtime.bigint() - start) / 1e6;
+    assert.ok(ms < 500, `${name} took ${ms.toFixed(0)} ms`);
+  }
+});
+
+test('svg detection survives a long comment preamble and still rejects lookalikes', () => {
+  assert.equal(detect(`${'<!-- generated -->\n'.repeat(5000)}<svg><path d="M0 0"/></svg>`).type, 'svg');
+  assert.equal(detect('<?xml version="1.0"?>\n<!-- Figma -->\n<!DOCTYPE svg>\n<svg><rect/></svg>').type, 'svg');
+  assert.notEqual(detect('<!-- note --><p>hi</p><svg></svg>').type, 'svg', 'svg must be the root element');
+  assert.notEqual(detect('<svg></svg> trailing junk').type, 'svg');
+  assert.equal(detect('<div class="icon"><svg><path d="M0 0"/></svg></div>').type, 'html');
+});
